@@ -198,7 +198,10 @@ The tool gives open epics with `"Business Category" = Operations`, the most rele
    in the memory file). Show each choice as board name, epic key, and epic summary. Recommend the
    first epic. If a summary names a past month or quarter, tell the user that the epic can be old.
 3. Create a Task in the project of that epic, with the epic as `parent`.
-4. Give the user the new key and the link.
+4. Add the task to the current sprint. Find the active sprint of the project's scrum board with
+   `sprints({ board })`, and set it with `update_issue({ key, fields: { Sprint: <sprint id> } })`
+   (or in `fields` of `create_issue`). A kanban-only project has no sprint: skip this step.
+5. Give the user the new key and the link.
 
 <a id="kpi"></a>
 
