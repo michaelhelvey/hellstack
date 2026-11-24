@@ -3,7 +3,7 @@
   "default_agent": "cuck",
   "disabled_providers": ["cloudflare-ai-gateway"],
   "agents": {
-    "plan": { "disabled": true }
+    "plan": { "hidden": true, "disabled": false }
   },
   "providers": {
     "claude-agent": {

@@ -82,7 +82,8 @@ Everything above this is me, The Human.
 
 ### OpenCode agents
 
-The built-in `plan` agent is disabled. Add custom agents as Markdown files in
+The built-in `plan` agent is hidden from the agent picker but stays enabled, because Plannotator
+runs `opencode run --agent plan` to generate guided reviews. Add custom agents as Markdown files in
 `packages/opencode/agents/`, then run `bun run setup` to copy them to `~/.config/opencode/agents/`
 (or the configured OpenCode config folder). Setup updates files with the same name and keeps other
 installed agents. To remove or rename an agent, also remove its old installed file.

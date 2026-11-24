@@ -76,7 +76,7 @@ test.skipIf(Bun.which("pi") === null)("pi connects to the jira MCP server", asyn
 });
 
 test.skipIf(Bun.which("opencode") === null)(
-  "opencode connects to jira, disables plan, and loads installed agents and commands",
+  "opencode connects to jira, hides plan, and loads installed agents and commands",
   async () => {
     const port = 40_000 + Math.floor(Math.random() * 20_000);
     const server = Bun.spawn(["opencode", "serve", "--port", String(port)], {
@@ -117,7 +117,7 @@ test.skipIf(Bun.which("opencode") === null)(
           }),
         ),
       )(output);
-      expect(result.data.map((agent) => agent.id)).not.toContain("plan");
+      expect(result.data.find((agent) => agent.id === "plan")).toMatchObject({ hidden: true });
       expect(result.data.find((agent) => agent.id === "reviewer")).toMatchObject({
         mode: "primary",
         hidden: false,
