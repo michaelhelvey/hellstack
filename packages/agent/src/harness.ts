@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JIRA_SERVER } from "@michaelhelvey/hellstack-jira";
@@ -75,6 +77,22 @@ export const pi = (dir: string, servers: Readonly<Record<string, LocalServer>>):
   },
 });
 
+const CLAUDE_FALLBACKS = [
+  path.join(os.homedir(), ".local", "bin", "claude"),
+  "/opt/homebrew/bin/claude",
+  "/usr/local/bin/claude",
+];
+
+/**
+ * Resolves the Claude Code executable for this machine. The native installer puts it under the
+ * current user's home, which differs on every machine, so setup resolves it here rather than
+ * committing a path.
+ */
+const resolveClaude = (): string | undefined =>
+  [process.env.OPENCODE_CLAUDE_PATH, Bun.which("claude"), ...CLAUDE_FALLBACKS]
+    .filter((candidate): candidate is string => typeof candidate === "string" && candidate !== "")
+    .find((candidate) => existsSync(candidate));
+
 /**
  * OpenCode: the hellstack config and the MCP servers in `opencode.json`, and the TUI settings in
  * `cli.json`, and the custom agents and commands in `agents` and `commands`. OpenCode gives MCP tools
@@ -86,7 +104,7 @@ export const pi = (dir: string, servers: Readonly<Record<string, LocalServer>>):
  * ```
  */
 export const opencode = (dir: string, servers: Readonly<Record<string, LocalServer>>): Harness => {
-  const claude = Bun.which("claude");
+  const claude = resolveClaude();
   return {
     name: "opencode",
     dir,
@@ -94,7 +112,7 @@ export const opencode = (dir: string, servers: Readonly<Record<string, LocalServ
       agents: path.join(OPENCODE_PACKAGE_DIR, "agents"),
       commands: path.join(OPENCODE_PACKAGE_DIR, "commands"),
     },
-    serviceEnv: claude === null ? {} : { OPENCODE_CLAUDE_PATH: claude },
+    serviceEnv: claude === undefined ? {} : { OPENCODE_CLAUDE_PATH: claude },
     configs: {
       "opencode.json": {
         ...opencodeConfig,
