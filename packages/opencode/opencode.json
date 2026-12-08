@@ -5,6 +5,11 @@
   "agents": {
     "plan": { "disabled": true }
   },
+  "providers": {
+    "claude-agent": {
+      "settings": { "configDir": "~/.claude" }
+    }
+  },
   "permission": {
     "external_directory": "allow"
   }

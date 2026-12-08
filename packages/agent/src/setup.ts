@@ -62,6 +62,104 @@ export const LAYERS: Readonly<Record<string, string>> = {
 
 const decodeConfig = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.JsonObject));
 
+const ServiceConfig = Schema.Struct({
+  env: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+});
+
+const decodeServiceConfig = Schema.decodeUnknownSync(Schema.fromJsonString(ServiceConfig));
+
+const readServiceEnv = (stdout: string): Readonly<Record<string, string>> => {
+  try {
+    return decodeServiceConfig(stdout).env ?? {};
+  } catch {
+    return {};
+  }
+};
+
+const getServiceEnv = (): Readonly<Record<string, string>> | undefined => {
+  const result = Bun.spawnSync(["opencode", "service", "get"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  return result.exitCode === 0 ? readServiceEnv(result.stdout.toString()) : undefined;
+};
+
+const pendingServiceEnv = (
+  harness: Harness,
+  environment: Readonly<Record<string, string>> | undefined,
+): ReadonlyArray<readonly [string, string]> => {
+  const entries = Object.entries(harness.serviceEnv ?? {});
+  if (environment === undefined) return [];
+  return entries.filter(([key, value]) => environment[key] !== value);
+};
+
+const setServiceEnv = (key: string, value: string): boolean => {
+  if (process.env.OPENCODE !== undefined) {
+    Bun.spawn({
+      cmd: [
+        "/bin/sh",
+        "-c",
+        'sleep 2 && exec "$@"',
+        "sh",
+        "opencode",
+        "service",
+        "set",
+        "env",
+        key,
+        value,
+      ],
+      detached: true,
+      stdio: ["ignore", "ignore", "ignore"],
+    }).unref();
+    return true;
+  }
+
+  return (
+    Bun.spawnSync(["opencode", "service", "set", "env", key, value], {
+      stdout: "inherit",
+      stderr: "inherit",
+    }).exitCode === 0
+  );
+};
+
+const warnServiceEnv = (message: string, harness: Harness, key?: string) =>
+  Effect.logWarning(message).pipe(
+    Effect.annotateLogs({ harness: harness.name, ...(key === undefined ? {} : { key }) }),
+  );
+
+const readServiceEnvOrWarn = Effect.fnUntraced(function* (harness: Harness) {
+  const environment = getServiceEnv();
+  if (environment === undefined) {
+    yield* warnServiceEnv("could not read the OpenCode service config", harness);
+  }
+  return environment;
+});
+
+const applyOneServiceEnv = Effect.fnUntraced(function* (
+  harness: Harness,
+  key: string,
+  value: string,
+) {
+  yield* Effect.logInfo("setting the OpenCode service environment").pipe(
+    Effect.annotateLogs({ harness: harness.name, key, value }),
+  );
+  if (!setServiceEnv(key, value)) {
+    yield* warnServiceEnv("could not set the OpenCode service environment", harness, key);
+  }
+});
+
+/**
+ * Applies the service environment of a harness when it differs from the running service. A service
+ * restart would kill the OpenCode session that runs setup, so inside OpenCode the change runs
+ * detached after setup finishes.
+ */
+const applyServiceEnv = Effect.fnUntraced(function* (harness: Harness) {
+  const environment = yield* readServiceEnvOrWarn(harness);
+  yield* Effect.forEach(pendingServiceEnv(harness, environment), ([key, value]) =>
+    applyOneServiceEnv(harness, key, value),
+  );
+});
+
 const union = (local: Array<unknown>, ours: Array<unknown>) => {
   const seen = new Set(local.map((item) => JSON.stringify(item)));
   return [...local, ...ours.filter((item) => !seen.has(JSON.stringify(item)))];
@@ -107,6 +205,8 @@ const install = Effect.fnUntraced(function* (harness: Harness, agents: string) {
   yield* Effect.logInfo("installed the agent").pipe(
     Effect.annotateLogs({ harness: harness.name, dir: harness.dir }),
   );
+
+  yield* applyServiceEnv(harness);
 });
 
 /**

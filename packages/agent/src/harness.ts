@@ -19,6 +19,11 @@ export interface Harness {
   readonly configs: Readonly<Record<string, JsonObject>>;
   /** Extra folders to install, by target name, with absolute source paths. */
   readonly directories: Readonly<Record<string, string>>;
+  /**
+   * Environment variables for the harness's background service. Setup applies a value only when the
+   * service does not already have it.
+   */
+  readonly serviceEnv?: Readonly<Record<string, string>>;
 }
 
 /** An MCP server that a harness starts as a local process on stdin and stdout. */
@@ -80,23 +85,27 @@ export const pi = (dir: string, servers: Readonly<Record<string, LocalServer>>):
  * opencode("/Users/me/.config/opencode", localServers(process.execPath)).configs["opencode.json"];
  * ```
  */
-export const opencode = (dir: string, servers: Readonly<Record<string, LocalServer>>): Harness => ({
-  name: "opencode",
-  dir,
-  directories: {
-    agents: path.join(OPENCODE_PACKAGE_DIR, "agents"),
-    commands: path.join(OPENCODE_PACKAGE_DIR, "commands"),
-  },
-  configs: {
-    "opencode.json": {
-      ...opencodeConfig,
-      mcp: {
-        servers: mapValues(servers, (server) => ({
-          type: "local",
-          command: [server.command, ...server.args],
-        })),
-      },
+export const opencode = (dir: string, servers: Readonly<Record<string, LocalServer>>): Harness => {
+  const claude = Bun.which("claude");
+  return {
+    name: "opencode",
+    dir,
+    directories: {
+      agents: path.join(OPENCODE_PACKAGE_DIR, "agents"),
+      commands: path.join(OPENCODE_PACKAGE_DIR, "commands"),
     },
-    "cli.json": opencodeCliConfig,
-  },
-});
+    serviceEnv: claude === null ? {} : { OPENCODE_CLAUDE_PATH: claude },
+    configs: {
+      "opencode.json": {
+        ...opencodeConfig,
+        mcp: {
+          servers: mapValues(servers, (server) => ({
+            type: "local",
+            command: [server.command, ...server.args],
+          })),
+        },
+      },
+      "cli.json": opencodeCliConfig,
+    },
+  };
+};

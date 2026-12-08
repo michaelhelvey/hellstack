@@ -24,6 +24,10 @@ Clone this repository, run `bun install`, then `bun setup`. This will copy all r
 configuration files into pi (`~/.pi/agent`) and OpenCode (`~/.config/opencode`) and set things up.
 The command is idempotent, so you can run it as many times as you like.
 
+Setup also points OpenCode's background service at the `claude` binary with `OPENCODE_CLAUDE_PATH`,
+so Claude Agent works even when the service does not inherit your shell `PATH`. If Claude Code is
+not installed, setup skips that step.
+
 OpenCode's `/review` command uses the hellstack `review` skill instead of the built-in review
 prompt. For example, `/review high --fix` uses the high effort level and applies fixes. The command
 runs in a subagent session, so the review does not fill the context of the current session. The
